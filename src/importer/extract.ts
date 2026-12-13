@@ -120,8 +120,11 @@ export async function extractEpub(data: ArrayBuffer): Promise<Extracted> {
 
 export async function extractPdf(data: ArrayBuffer, onProgress?: (p: number) => void): Promise<Extracted> {
   const pdfjs = await import("pdfjs-dist");
-  const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
-  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+  // Bundled as a .js worker: iOS WKWebView may not serve .mjs files with a JavaScript MIME type.
+  if (!pdfjs.GlobalWorkerOptions.workerPort) {
+    const { default: PdfWorker } = await import("pdfjs-dist/build/pdf.worker.min.mjs?worker");
+    pdfjs.GlobalWorkerOptions.workerPort = new PdfWorker();
+  }
 
   let pdf;
   try {
