@@ -1,0 +1,15 @@
+{
+  "appId": "com.sahim.distill",
+  "appName": "Distill",
+  "webDir": "dist",
+  "backgroundColor": "#0f0e17",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0f0e17"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}
