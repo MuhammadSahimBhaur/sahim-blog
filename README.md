@@ -1,70 +1,36 @@
-# Getting Started with Create React App
+# Distill
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+A visual micro-learning app for iPhone: short, tap-through illustrated lessons from books and topics, with quizzes, saved insights and a daily streak. You can also upload your own book (PDF, EPUB or TXT) and Distill turns it into an in-app book with chapters, visual cards and quizzes.
 
-## Available Scripts
+The behaviour was reverse engineered from Imprint as a black box using REA (Reverse Engineer Anything) and a clean-room spec. See [`docs/CLONE_SPEC.md`](docs/CLONE_SPEC.md). No code, art or copy from the original is used.
 
-In the project directory, you can run:
+The previous blog project lives in [`backup/`](backup/).
 
-### `npm start`
+## Install on your iPhone with AltStore
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+1. Every push builds an unsigned IPA on GitHub Actions (`.github/workflows/ios-ipa.yml`).
+2. Open the repo's **Releases** page on your iPhone and download `Distill.ipa` from the newest "Distill build" release (or download the `Distill-ipa` artifact from the workflow run and unzip it).
+3. In AltStore, go to **My Apps**, tap **+**, and pick `Distill.ipa`. AltStore signs it with your Apple ID.
+4. With a free Apple ID, AltStore needs to refresh the app every 7 days.
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+## Uploading books
 
-### `npm test`
+- Tap **Upload a book** on Discover and pick a file from Files / iCloud Drive.
+- EPUB chapters come from the book's table of contents. PDFs use their outline when they have one. TXT files use "Chapter N" headings or a contents list; otherwise the text is split into roughly 2-minute parts.
+- By default lessons are built on the device: the most important sentences become cards, the visual type is picked from each sentence's shape, and quizzes are fill-in-the-blank on key terms.
+- For better lessons, add an OpenAI-compatible API key under **You → AI book import**. The key is stored only on the phone. If an AI request fails, Distill falls back to on-device generation.
+- Scanned PDFs (images of pages) have no text to read and are rejected with a message.
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+## Develop
 
-### `npm run build`
+Requires Node 24+.
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm test         # importer unit tests
+npm run build    # type-check and build to dist/
+npx cap sync ios # copy the web build into the Xcode project (macOS to build locally)
+```
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
-
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
-
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
-
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+Stack: React + TypeScript + Vite, Capacitor 9 for the iOS shell, pdf.js and JSZip for reading books, IndexedDB for on-device storage.
