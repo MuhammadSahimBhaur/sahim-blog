@@ -71,10 +71,8 @@ export function pickVisual(sentence: string, keyword: string, i: number): Visual
     const right = shortPhrase(contrast[2]);
     if (left && right) return { kind: "contrast", items: [left, right] };
   }
-  const parts = sentence.split(/,|;|\band\b/).map((p) => shortPhrase(p, 3)).filter((p) => p.length > 2);
-  if (parts.length >= 4) {
-    return { kind: SEQUENCE.test(sentence) ? "steps" : "list", items: parts.slice(0, 4) };
-  }
+  const items = enumeration(sentence);
+  if (items) return { kind: SEQUENCE.test(sentence) ? "steps" : "list", items };
   const quote = sentence.match(/["“]([^"”]{12,120})["”]/);
   if (quote) return { kind: "quote", label: titleCase(keyword) };
   const rotation: Visual["kind"][] = ["keyword", "idea", "keyword", "cycle"];
@@ -85,6 +83,30 @@ export function pickVisual(sentence: string, keyword: string, i: number): Visual
     return { kind: "keyword", label: titleCase(keyword) };
   }
   return { kind, label: titleCase(keyword) };
+}
+
+/** Finds a real list such as "darkness, quiet, cool air and no screens"; ignores ordinary comma clauses. */
+function enumeration(sentence: string): string[] | null {
+  const parts = sentence.replace(/[.!?]+$/, "").split(/[,;]/).map((p) => p.trim());
+  if (parts.length < 3) return null;
+  const middle = parts.slice(1, -1);
+  if (middle.some((p) => p.split(/\s+/).length > 4 || p.length < 2)) return null;
+  const first = parts[0].split(/\s+/).slice(-2).join(" ");
+  const tail = parts[parts.length - 1].replace(/^(and|or)\s+/i, "");
+  const lastItems = tail.split(/\s+(?:and|or)\s+/i);
+  if (lastItems.some((p) => p.split(/\s+/).length > 4)) return null;
+  const items = [first, ...middle, ...lastItems].map((p) => shortPhrase(p, 3)).filter(Boolean);
+  return items.length >= 3 ? items.slice(0, 4) : null;
+}
+
+function distinctiveTerms(text: string, terms: BookTerms, n: number): string[] {
+  const local = new Map<string, number>();
+  for (const w of tokens(text)) local.set(w, (local.get(w) ?? 0) + 1);
+  return [...local.entries()]
+    .filter(([w, c]) => c >= 3 && w.length > 3 && !/ly$/.test(w) && !["none", "refer", "whole", "part"].includes(w))
+    .sort((a, b) => b[1] / Math.sqrt(terms.freq.get(b[0]) ?? 1) - a[1] / Math.sqrt(terms.freq.get(a[0]) ?? 1))
+    .slice(0, n)
+    .map(([w]) => titleCase(w));
 }
 
 function topKeyword(words: string[], terms: BookTerms, used: Set<string>): string {
@@ -152,5 +174,10 @@ export function generateChapter(raw: RawChapter, chapterId: string, terms: BookT
   }
 
   const quizSource = [...ranked].sort((a, b) => b.score - a.score).slice(0, target * 3);
-  return { id: chapterId, title: raw.title, cards, quiz: makeQuestions(chapterId, quizSource, terms, 3) };
+  let title = raw.title;
+  if (/^Part \d+$/.test(title)) {
+    const named = distinctiveTerms(raw.text, terms, 2);
+    if (named.length) title = `${title}: ${named.join(" & ")}`;
+  }
+  return { id: chapterId, title, cards, quiz: makeQuestions(chapterId, quizSource, terms, 3) };
 }

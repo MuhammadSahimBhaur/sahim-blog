@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bookTerms, generateChapter, pickVisual } from "./generate";
-import { detectChapters, splitSentences, wordCount } from "./text";
+import { detectChapters, splitSentences, stripBoilerplate, wordCount } from "./text";
 
 const para = (topic: string, n: number) =>
   Array.from(
@@ -32,6 +32,26 @@ describe("detectChapters", () => {
     const text = `Chapter 1\n\nShort.\n\nChapter 2\n\n${para("saving", 6)}\n\nChapter 3\n\n${para("cooking", 6)}`;
     const chapters = detectChapters(text);
     expect(chapters.every((c) => c.text.split(/\s+/).length > 50)).toBe(true);
+  });
+});
+
+describe("contents-page headings and boilerplate", () => {
+  it("uses headings listed in a contents page and repeated in the body", () => {
+    const text = `Contents\n\n Economy\n Reading\n Sounds\n\nEconomy\n\n${para("farming", 6)}\n\nReading\n\n${para("study", 6)}\n\nSounds\n\n${para("listening", 6)}`;
+    const chapters = detectChapters(text);
+    expect(chapters.map((c) => c.title)).toEqual(["Economy", "Reading", "Sounds"]);
+  });
+
+  it("splits a very long chapter into parts", () => {
+    const text = `Chapter 1\n\n${para("reading", 300)}\n\nChapter 2\n\n${para("running", 10)}`;
+    const chapters = detectChapters(text);
+    expect(chapters[0].title).toMatch(/^Chapter 1 \(1\/\d+\)$/);
+    expect(chapters.length).toBeGreaterThan(3);
+  });
+
+  it("strips Project Gutenberg header and footer", () => {
+    const text = "Licence stuff\n*** START OF THE PROJECT GUTENBERG EBOOK X ***\nReal book.\n*** END OF THE PROJECT GUTENBERG EBOOK X ***\nMore licence";
+    expect(stripBoilerplate(text)).toBe("Real book.");
   });
 });
 
@@ -84,5 +104,20 @@ describe("pickVisual", () => {
 describe("splitSentences", () => {
   it("keeps closing quotes with their sentence", () => {
     expect(splitSentences('He said "stop." Then he left.')).toEqual(['He said "stop."', "Then he left."]);
+  });
+});
+
+describe("pickVisual lists", () => {
+  it("ignores ordinary comma clauses", () => {
+    const v = pickVisual("One man says, in his despair or indifference to life, take up a handful of the earth at your feet, and paint your house that color.", "house", 1);
+    expect(v.kind).not.toBe("list");
+  });
+});
+
+describe("tidyTitle", () => {
+  it("title-cases shouted words but keeps roman numerals", async () => {
+    const { tidyTitle } = await import("./text");
+    expect(tidyTitle("Chapter VII. MANŒUVERING")).toBe("Chapter VII. Manœuvering");
+    expect(tidyTitle("INTRODUCTION Sun Wu")).toBe("Introduction Sun Wu");
   });
 });

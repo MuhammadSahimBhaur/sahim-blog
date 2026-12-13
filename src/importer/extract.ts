@@ -109,6 +109,8 @@ export async function extractEpub(data: ArrayBuffer): Promise<Extracted> {
     const heading = doc.querySelector("h1, h2, h3")?.textContent?.trim();
     const label = tocTitles.get(item.href) ?? heading ?? `Section ${chapters.length + 1}`;
     if (/^(cover|copyright|contents|table of contents|title page|dedication)$/i.test(label.trim())) continue;
+    const listedTitles = [...tocTitles.values()].filter((t) => t.length > 3 && text.includes(t)).length;
+    if (listedTitles >= 5 && wordCount(text) < 800) continue;
     chapters.push({ title: tidyTitle(label), text });
   }
 
@@ -184,7 +186,13 @@ export async function extractFile(file: File, onProgress?: (p: number) => void):
   if (name.endsWith(".epub") || file.type === "application/epub+zip") return extractEpub(data);
   if (name.endsWith(".pdf") || file.type === "application/pdf") return extractPdf(data, onProgress);
   if (name.endsWith(".txt") || name.endsWith(".md") || file.type.startsWith("text/")) {
-    return { text: normalise(new TextDecoder("utf-8").decode(data)) };
+    const text = normalise(new TextDecoder("utf-8").decode(data));
+    const head = text.slice(0, 4000);
+    return {
+      title: head.match(/^Title:\s*(.+)$/m)?.[1].trim(),
+      author: head.match(/^Author:\s*(.+)$/m)?.[1].trim(),
+      text,
+    };
   }
   throw new ImportError("Distill can read PDF, EPUB and TXT files.");
 }

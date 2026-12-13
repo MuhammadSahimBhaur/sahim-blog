@@ -62,24 +62,80 @@ export function detectChapters(text: string, targetWords = 1500): RawChapter[] {
   lines.forEach((line, i) => {
     if (line.length < 90 && HEADING.test(line)) {
       let title = line.trim();
-      const next = lines[i + 1]?.trim();
-      if (next && next.length < 70 && !/[.!?]$/.test(next) && !HEADING.test(next)) title = `${title}: ${next}`;
-      marks.push({ line: i, title });
+      let at = i;
+      const nextIdx = lines[i + 1]?.trim() ? i + 1 : i + 2;
+      const next = lines[nextIdx]?.trim();
+      if (next && next.length < 70 && !/[.!?,;]$/.test(next) && !HEADING.test(next) && !lines[nextIdx + 1]?.trim()) {
+        title = `${title}: ${next}`;
+        at = nextIdx;
+      }
+      marks.push({ line: at, title });
     }
   });
 
-  let chapters: RawChapter[] = [];
-  if (marks.length >= 2) {
-    marks.forEach((m, idx) => {
-      const end = idx + 1 < marks.length ? marks[idx + 1].line : lines.length;
-      chapters.push({ title: tidyTitle(m.title), text: lines.slice(m.line + 1, end).join("\n").trim() });
-    });
-    const preface = lines.slice(0, marks[0].line).join("\n").trim();
-    if (wordCount(preface) > 300) chapters.unshift({ title: "Introduction", text: preface });
-    chapters = mergeTiny(chapters, 120);
+  let chapters = marks.length >= 2 ? splitAtMarks(lines, marks) : [];
+  if (chapters.length < 2) {
+    const toc = tocHeadings(lines);
+    if (toc.length >= 3) chapters = splitAtMarks(lines, toc);
   }
-  if (chapters.length < 2) chapters = chunkByWords(clean, targetWords);
-  return chapters;
+  if (chapters.length < 2) return chunkByWords(clean, targetWords);
+  return splitOversized(chapters, targetWords);
+}
+
+function splitAtMarks(lines: string[], marks: { line: number; title: string }[]): RawChapter[] {
+  const chapters: RawChapter[] = marks.map((m, idx) => ({
+    title: tidyTitle(m.title),
+    text: lines.slice(m.line + 1, idx + 1 < marks.length ? marks[idx + 1].line : lines.length).join("\n").trim(),
+  }));
+  const preface = lines.slice(0, marks[0].line).join("\n").trim();
+  if (wordCount(preface) > 300) chapters.unshift({ title: "Introduction", text: preface });
+  return mergeTiny(chapters, 120);
+}
+
+function isStandaloneHeading(lines: string[], i: number): boolean {
+  const line = lines[i].trim();
+  if (line.length < 3 || line.length > 60 || line.split(/\s+/).length > 8) return false;
+  if (!/^[A-Z0-9“"]/.test(line) || /[.,;:]$/.test(line)) return false;
+  return !lines[i - 1]?.trim() && !lines[i + 1]?.trim();
+}
+
+/**
+ * Finds headings listed in a contents page near the start and repeated later
+ * on their own line, e.g. "Economy" in a contents list and again above its chapter.
+ */
+function tocHeadings(lines: string[]): { line: number; title: string }[] {
+  const counts = new Map<string, number>();
+  for (const l of lines) {
+    const t = l.trim();
+    if (t) counts.set(t, (counts.get(t) ?? 0) + 1);
+  }
+  const lastStandalone = new Map<string, number>();
+  lines.forEach((l, i) => {
+    const t = l.trim();
+    if ((counts.get(t) ?? 0) >= 2 && isStandaloneHeading(lines, i)) lastStandalone.set(t, i);
+  });
+  const marks = [...lastStandalone.entries()].map(([title, line]) => ({ title, line })).sort((a, b) => a.line - b.line);
+  if (marks.length < 3) return [];
+  const sizes = marks.map((m, i) => wordCount(lines.slice(m.line, marks[i + 1]?.line ?? lines.length).join(" "))).sort((a, b) => a - b);
+  return sizes[Math.floor(sizes.length / 2)] >= 300 ? marks : [];
+}
+
+function splitOversized(chapters: RawChapter[], targetWords: number): RawChapter[] {
+  return chapters.flatMap((ch) => {
+    if (wordCount(ch.text) <= targetWords * 2.5) return [ch];
+    const parts = chunkByWords(ch.text, targetWords);
+    return parts.map((p, i) => ({ title: `${ch.title} (${i + 1}/${parts.length})`, text: p.text }));
+  });
+}
+
+/** Removes Project Gutenberg style licence header and footer if present. */
+export function stripBoilerplate(text: string): string {
+  let out = text;
+  const start = out.match(/\*{3}\s*START OF (THE|THIS) PROJECT GUTENBERG[^\n]*\n/i);
+  if (start?.index !== undefined) out = out.slice(start.index + start[0].length);
+  const end = out.match(/\*{3}\s*END OF (THE|THIS) PROJECT GUTENBERG/i);
+  if (end?.index !== undefined) out = out.slice(0, end.index);
+  return out.trim();
 }
 
 export function chunkByWords(text: string, targetWords = 1500): RawChapter[] {
@@ -116,8 +172,8 @@ export function mergeTiny(chapters: RawChapter[], minWords: number): RawChapter[
   for (const ch of chapters) {
     const prev = out[out.length - 1];
     if (prev && wordCount(prev.text) < minWords) {
+      if (/^(Part|Section) \d+$/.test(prev.title) || !prev.title || wordCount(prev.text) < 30) prev.title = ch.title;
       prev.text = `${prev.text}\n\n${ch.text}`.trim();
-      if (/^(Part|Section) \d+$/.test(prev.title) || !prev.title) prev.title = ch.title;
     } else out.push({ ...ch });
   }
   const last = out[out.length - 1];
@@ -129,11 +185,10 @@ export function mergeTiny(chapters: RawChapter[], minWords: number): RawChapter[
 }
 
 export function tidyTitle(title: string): string {
-  const t = title.replace(/\s+/g, " ").trim();
-  if (t === t.toUpperCase() && /[A-Z]/.test(t)) {
-    return t.toLowerCase().replace(/(^|[\s:(-])([a-z])/g, (_, a, b) => a + b.toUpperCase());
-  }
-  return t;
+  return title
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/(?<!\p{L})\p{Lu}[\p{Lu}'’]+(?!\p{L})/gu, (w) => (/^[IVXLCDM]+$/.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase()));
 }
 
 export function hashString(s: string): number {
