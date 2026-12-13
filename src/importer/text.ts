@@ -36,7 +36,7 @@ export function splitSentences(text: string): string[] {
   return (
     flat
       .match(/[^.!?]+(?:[.!?]+["'”’)\]]*|$)/g)
-      ?.map((s) => s.trim())
+      ?.map((s) => s.trim().replace(/^[,;:.!?)\]—–-]+\s*/, ""))
       .filter((s) => s.length > 0) ?? []
   );
 }

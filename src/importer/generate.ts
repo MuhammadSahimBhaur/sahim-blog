@@ -42,6 +42,7 @@ function rankSentences(text: string, terms: BookTerms): Scored[] {
       score /= Math.pow(len, 0.6);
       if (index < 3) score *= 1.15;
       if (/[?]$/.test(sentence) || /^["“]/.test(sentence)) score *= 0.85;
+      if (/^\p{Ll}/u.test(sentence)) score *= 0.4;
       return { sentence, index, score, words };
     })
     .filter((s) => s.score > 0);
