@@ -72,6 +72,7 @@ subscription.
    - Text is extracted on the device (PDF via pdf.js, EPUB via its spine, TXT as-is).
    - Chapters come from the EPUB table of contents, or from "Chapter N"/heading patterns, falling back to even splits of roughly 1,500 words.
    - Each chapter becomes 4 to 8 cards. Without AI, cards are built from the highest-scoring sentences (word-frequency ranking) and the visual type is picked from the sentence shape (numbers become a big figure, "vs"/"but" becomes a contrast, lists become a list card, and so on). Quiz questions are fill-in-the-blank on key terms, with distractors taken from other key terms in the book.
+   - When the Distill summary server is running on a computer with the Cursor CLI logged in (the same `agent -p --mode ask` call Reed uses), the upload becomes one short visual guide: a digest of the book goes to Cursor, which writes about six tap-through lessons. A PDF can be posted straight to `POST /api/pdf`.
    - With an optional OpenAI-compatible API key (stored only on the device, entered in Settings), each chapter is instead summarised by the model into cards and multiple-choice questions.
    - The book is saved in on-device storage, appears in the "My books" shelf and behaves like any built-in title (progress, saving, daily quiz).
    - Errors are shown in plain words: unsupported file, no extractable text (for example a scanned PDF), file too large, or the AI request failing (in which case Distill falls back to the on-device method).

@@ -13,6 +13,22 @@ The previous blog project lives in [`backup/`](backup/).
 3. In AltStore, go to **My Apps**, tap **+**, and pick `Distill.ipa`. AltStore signs it with your Apple ID.
 4. With a free Apple ID, AltStore needs to refresh the app every 7 days.
 
+## Cursor guides
+
+Distill can ask Cursor to write the guide, using the same local CLI Reed uses (`agent -p --mode ask`). Install the CLI, log in, then start the app:
+
+```bash
+curl https://cursor.com/install -fsS | bash
+agent login
+npm run dev
+```
+
+`npm run dev` starts the summary server on port 8788 and the app on port 5173. Uploading a PDF calls `POST /api/pdf`: the server reads the PDF and Cursor returns about six visual lessons. EPUB and TXT use `POST /api/guide` after the app extracts the text.
+
+On your iPhone, run `npm run server` on the computer, then under You → Cursor server enter that computer's address, for example `http://192.168.1.20:8788`. The phone and the computer need to be on the same network.
+
+Set `CURSOR_AGENT_BIN` if `agent` is not on your `PATH`.
+
 ## Uploading books
 
 - Tap **Upload a book** on Discover and pick a file from Files / iCloud Drive.

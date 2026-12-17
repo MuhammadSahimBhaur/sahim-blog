@@ -11,6 +11,7 @@ export const DEFAULT_STATE: AppState = {
   activity: [],
   dailyQuiz: null,
   ai: { apiKey: "", baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
+  summaryServer: "",
 };
 
 export async function loadState(): Promise<AppState> {

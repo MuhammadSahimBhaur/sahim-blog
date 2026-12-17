@@ -6,11 +6,12 @@ interface Props {
   state: AppState;
   streak: number;
   onSaveAi: (ai: AiSettings) => void;
+  onSaveServer: (url: string) => void;
   onInterests: (interests: string[]) => void;
   onReset: () => void;
 }
 
-export function Profile({ state, streak, onSaveAi, onInterests, onReset }: Props) {
+export function Profile({ state, streak, onSaveAi, onSaveServer, onInterests, onReset }: Props) {
   const [ai, setAi] = useState(state.ai);
   const [savedMsg, setSavedMsg] = useState(false);
   const chapters = Object.keys(state.completed).length;
@@ -55,6 +56,8 @@ export function Profile({ state, streak, onSaveAi, onInterests, onReset }: Props
         </div>
       </section>
 
+      <ServerForm value={state.summaryServer} onSave={onSaveServer} />
+
       <section id="ai-settings">
         <div className="section-head">
           <h2>AI book import</h2>
@@ -98,9 +101,41 @@ export function Profile({ state, streak, onSaveAi, onInterests, onReset }: Props
         >
           Reset progress
         </button>
-        <p className="muted small center">Distill 1.0 · everything stays on your device</p>
+        <p className="muted small center">Progress stays on this device. A Cursor guide sends the book text to the computer running Distill.</p>
       </section>
     </div>
+  );
+}
+
+function ServerForm({ value, onSave }: { value: string; onSave: (url: string) => void }) {
+  const [url, setUrl] = useState(value);
+  const [saved, setSaved] = useState(false);
+  return (
+    <section>
+      <div className="section-head">
+        <h2>Cursor server</h2>
+      </div>
+      <p className="muted small">
+        Leave this blank when you open Distill on the same computer. On your iPhone, put the address of that computer, such as http://192.168.1.20:8788. It has to be running npm run server, with the Cursor CLI logged in.
+      </p>
+      <form
+        className="form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSave(url.trim().replace(/\/$/, ""));
+          setSaved(true);
+          setTimeout(() => setSaved(false), 1800);
+        }}
+      >
+        <label>
+          Server address
+          <input value={url} placeholder="http://192.168.1.20:8788" autoCapitalize="off" autoCorrect="off" onChange={(e) => setUrl(e.target.value)} />
+        </label>
+        <button className="btn primary" type="submit">
+          {saved ? "Saved" : "Save"}
+        </button>
+      </form>
+    </section>
   );
 }
 

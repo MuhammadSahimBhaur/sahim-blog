@@ -63,7 +63,7 @@ export function TitleDetail({ title, state, onBack, onPlay, onDelete }: Props) {
       {title.source && (
         <p className="muted small center">
           Made from {title.source.fileName} ({title.source.words.toLocaleString()} words) with{" "}
-          {title.source.method === "ai" ? "AI" : "on-device summarising"}.
+          {title.source.method === "cursor" ? "Cursor" : title.source.method === "ai" ? "AI" : "on-device summarising"}.
         </p>
       )}
       {onDelete && (

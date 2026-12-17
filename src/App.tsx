@@ -139,6 +139,7 @@ export default function App() {
             state={state}
             streak={streak}
             onSaveAi={(ai) => update((s) => ({ ...s, ai }))}
+            onSaveServer={(summaryServer) => update((s) => ({ ...s, summaryServer }))}
             onInterests={(interests) => update((s) => ({ ...s, interests }))}
             onReset={() => update((s) => ({ ...DEFAULT_STATE, onboarded: true, interests: s.interests }))}
           />
@@ -161,6 +162,7 @@ export default function App() {
       {uploadOpen && (
         <Upload
           ai={state.ai}
+          summaryServer={state.summaryServer}
           onClose={() => setUploadOpen(false)}
           onOpenSettings={() => {
             setUploadOpen(false);
