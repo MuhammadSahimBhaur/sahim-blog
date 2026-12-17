@@ -51,7 +51,7 @@ export interface Title {
   hue: number;
   chapters: Chapter[];
   createdAt?: number;
-  source?: { fileName: string; method: "on-device" | "ai"; words: number };
+  source?: { fileName: string; method: "on-device" | "ai" | "cursor"; words: number };
 }
 
 export interface SavedInsight {
@@ -78,4 +78,6 @@ export interface AppState {
   activity: string[];
   dailyQuiz: { date: string; score: number; total: number } | null;
   ai: AiSettings;
+  /** Base URL of the Distill server that calls the Cursor CLI. Empty uses this machine. */
+  summaryServer: string;
 }

@@ -1,27 +1,43 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AiSettings, Title } from "../types";
 import { importBook, ImportError, type ImportProgress } from "../importer";
+import { cursorHealth } from "../importer/cursor";
 
 interface Props {
   ai: AiSettings;
+  summaryServer: string;
   onClose: () => void;
   onImported: (book: Title) => Promise<void>;
   onOpenSettings: () => void;
 }
 
-export function Upload({ ai, onClose, onImported, onOpenSettings }: Props) {
+export function Upload({ ai, summaryServer, onClose, onImported, onOpenSettings }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [useAi, setUseAi] = useState(!!ai.apiKey);
+  const [cursorOn, setCursorOn] = useState(false);
+  const [useCursor, setUseCursor] = useState(false);
   const [progress, setProgress] = useState<ImportProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const busy = progress !== null && progress.stage !== "done";
+
+  useEffect(() => {
+    let live = true;
+    cursorHealth(summaryServer).then((health) => {
+      if (!live) return;
+      setCursorOn(health.agent);
+      setUseCursor(health.agent);
+    });
+    return () => {
+      live = false;
+    };
+  }, [summaryServer]);
 
   const handle = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
     setProgress({ stage: "reading", progress: 0, message: "Reading your book" });
     try {
-      const book = await importBook(file, { ai, useAi, onProgress: setProgress });
+      const book = await importBook(file, { ai, useAi: useAi && !useCursor, useCursor, cursorBase: summaryServer, onProgress: setProgress });
       await onImported(book);
     } catch (e) {
       console.error(e);
@@ -38,8 +54,8 @@ export function Upload({ ai, onClose, onImported, onOpenSettings }: Props) {
         <div className="sheet-handle" />
         <h2>Turn a book into lessons</h2>
         <p className="muted">
-          Pick a PDF, EPUB or TXT. Distill finds the chapters and builds visual cards and quizzes for each one. Your file never leaves your phone
-          {ai.apiKey && useAi ? " except the text sent to your AI provider" : ""}.
+          Pick a PDF, EPUB or TXT. Distill finds the chapters and builds visual cards and quizzes for each one.
+          {useCursor ? " Cursor, on the computer running Distill, writes a short guide from the text." : " Your file stays on this device."}
         </p>
 
         <input
@@ -66,14 +82,23 @@ export function Upload({ ai, onClose, onImported, onOpenSettings }: Props) {
               <small>From Files, iCloud Drive or Downloads</small>
             </button>
 
-            <label className={`toggle-row ${ai.apiKey ? "" : "disabled"}`}>
+            <label className={`toggle-row ${cursorOn ? "" : "disabled"}`}>
+              <div>
+                <strong>Write the guide with Cursor</strong>
+                <small className="muted">
+                  {cursorOn ? "Uses the Cursor CLI, the same way Reed does." : "Start Distill on a computer where agent is logged in."}
+                </small>
+              </div>
+              <input type="checkbox" checked={useCursor && cursorOn} disabled={!cursorOn} onChange={(e) => setUseCursor(e.target.checked)} />
+            </label>
+            <label className={`toggle-row ${ai.apiKey && !useCursor ? "" : "disabled"}`}>
               <div>
                 <strong>Use AI for better lessons</strong>
                 <small className="muted">
                   {ai.apiKey ? `Uses ${ai.model} with your API key.` : "Add an API key in Settings to enable."}
                 </small>
               </div>
-              <input type="checkbox" checked={useAi && !!ai.apiKey} disabled={!ai.apiKey} onChange={(e) => setUseAi(e.target.checked)} />
+              <input type="checkbox" checked={useAi && !!ai.apiKey && !useCursor} disabled={!ai.apiKey || useCursor} onChange={(e) => setUseAi(e.target.checked)} />
             </label>
             {!ai.apiKey && (
               <button className="link" onClick={onOpenSettings}>
